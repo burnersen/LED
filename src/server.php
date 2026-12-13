@@ -280,7 +280,9 @@ function lt_maybe_update()
         };
         $write('checking');
         @set_time_limit(60);
-        $write(lt_check_update('https://api.github.com/repos/' . LT_REPO . '/releases/latest', __FILE__));
+        // LT_UPDATE_API only for the tests (an environment variable, never from a request).
+        $api = getenv('LT_UPDATE_API') ?: 'https://api.github.com/repos/' . LT_REPO . '/releases/latest';
+        $write(lt_check_update($api, __FILE__));
     } catch (Throwable $e) {
         // Any error: leave everything as it is. The page has been sent already.
     } finally {

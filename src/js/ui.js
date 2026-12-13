@@ -527,6 +527,20 @@
     document.addEventListener('fullscreenchange', () => { if (playing && !document.fullscreenElement && performance.now() - playStart > 1500) stop(false); });
     document.addEventListener('visibilitychange', () => { if (!document.hidden && playing) lockWake(); });
 
+    // No zoom, anywhere: pinch (Safari gesture events, two finger moves) and
+    // double tap (touch-action in the style). Text fields use 16 px or more,
+    // so iOS does not zoom in when they get the focus.
+    const noZoom = (ev) => { if (ev.cancelable) ev.preventDefault(); };
+    document.addEventListener('gesturestart', noZoom, { passive: false });
+    document.addEventListener('gesturechange', noZoom, { passive: false });
+    document.addEventListener('touchmove', (ev) => { if (ev.touches && ev.touches.length > 1) noZoom(ev); }, { passive: false });
+    let lastTouchEnd = 0;
+    document.addEventListener('touchend', (ev) => {
+      const now = Date.now();
+      if (now - lastTouchEnd < 300 && !playing && ev.target && !/^(INPUT|TEXTAREA|BUTTON|LABEL)$/.test(ev.target.tagName)) noZoom(ev);
+      lastTouchEnd = now;
+    }, { passive: false });
+
     const onResize = () => { sizePreview(); if (playing) sizeStage(); };
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', () => setTimeout(onResize, 250));

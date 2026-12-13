@@ -79,7 +79,7 @@
     '♥': ['0000000', '0110110', '1111111', '1111111', '0111110', '0011100', '0001000'],
     '★': ['0001000', '0001000', '1111111', '0111110', '0011100', '0110110', '1000001'],
   };
-  const ALIASES = { '❤': '♥', '❤️': '♥', '♡': '♥', '☆': '★', '–': '-', '—': '-', '„': '"', '“': '"', '”': '"', '‚': '\'', '‘': '\'', '’': '\'', '`': '\'' };
+  const ALIASES = { '❤': '♥', '❤️': '♥', '♡': '♥', '☆': '★', '\u2013': '-', '\u2014': '-', '„': '"', '“': '"', '”': '"', '‚': '\'', '‘': '\'', '’': '\'', '`': '\'' };
   LT.FONT = FONT;
   LT.FONT_H = 7;
 
@@ -191,7 +191,8 @@
 
   // Speed 1..10 to screen heights per second (gentle at 1, fast at 10).
   LT.speedFactor = function (speed) {
-    const s = Math.min(10, Math.max(1, Number(speed) || 5));
+    const n = Number(speed);
+    const s = Math.min(10, Math.max(1, Number.isFinite(n) ? n : 5));
     return 0.08 * Math.pow(1.45, s - 1);
   };
 
@@ -232,7 +233,7 @@
   // Date as text, long ("Sonntag, 13. Dezember 2026") or short ("SO 13.12.2026").
   LT.dateText = function (d, lang, o) {
     const L = lang === 'en' ? 'en' : 'de';
-    const wd = o && o.weekday !== false;
+    const wd = !(o && o.weekday === false);
     const day = d.getDate(), mon = d.getMonth(), yr = d.getFullYear();
     if (o && o.short) {
       const w = wd ? DAYS[L][d.getDay()].slice(0, 2).toUpperCase() + ' ' : '';

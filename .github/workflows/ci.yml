@@ -1,0 +1,50 @@
+# LED Lauftext (https://github.com/burnersen/LED)
+# Copyright (C) 2026 burnersen
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Checks on every push and pull request (06, T1, T13): PHP syntax and the
+# server tests (routes, headers, self update) on the oldest promised PHP and a
+# new one, the logic tests in Node, and the browser checks in Chromium.
+# Publishes nothing.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['7.4', '8.4']
+    container: php:${{ matrix.php }}-cli
+    steps:
+      - uses: actions/checkout@v7
+      - name: syntax of every PHP file
+        run: |
+          set -e
+          find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: tests
+        run: php tests/run.php
+
+  page:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - name: syntax of the page scripts
+        run: for f in src/js/*.js src/sw.js tests/*.js tools/*.js; do node --check "$f"; done
+      - name: logic tests
+        run: node --test tests/*.test.js
+      - name: browser
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          node tests/browser.js
