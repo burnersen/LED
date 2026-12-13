@@ -16,6 +16,8 @@
 # Installed copies update themselves from .../releases/latest and only take
 # index.php when its SHA-256 matches SHA256SUMS.txt (08, S5).
 #
+# From a cloud session: gh api -X POST repos/burnersen/LED/actions/workflows/release.yml/dispatches -f ref=main -f "inputs[version]=1.2.3"
+#
 # Dry run: tick "dry run" when starting it by hand. Pull requests that change
 # this workflow or the build tools get a dry run by themselves.
 name: Release
