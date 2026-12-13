@@ -2,12 +2,15 @@
 
 **English** · [Deutsch](README.de.md)
 
-A running text and night clock for the phone, full screen, as one file for your own web space. Type a message, pick a style, press play, hold the phone sideways: only the text is on the screen. Tap twice to stop.
+A running text and night clock for the phone, full screen, as one file for your own web space. Type a message, pick a style, press play, hold the phone up and tap: only the text is on the screen. Tap twice to stop.
 
-- **24 text styles**: LED dots, stadium board, bus sign, flip dots, split-flap, fairground bulbs, fairy lights, rainbow wave, 8-bit arcade, neon, retro terminal, giant text, glitch, chrome, hologram, pop art comic, chalkboard, handwriting, fire, ice, fan sign, hazard lights, kinetic type, Morse light.
+- **63 text styles** in nine groups: classic boards (LED dots, stadium, bus sign, flip dots, split-flap), pixel shapes (diamonds, hearts, stars, crosses, rings, mosaic, embers, LCD), light and show, retro (terminal, synthwave), modern (glitch, chrome, hologram, code rain, heartbeat), paper and signs (typewriter, rubber stamp, newspaper, label tape, stencil, blueprint, road sign, light box), 3D and metal (outline, 3D block, long shadow, gold, bubble gum), hand made (chalk, handwriting, graffiti, wood burning), elements (fire, ice, water reflection, rain, snow, lava, northern lights, candlelight) and party (disco, glitter, cinema sign, laser, light painting, fireworks, equalizer).
+- **Upper and lower case**: the pixel font has its own lower case letters with descenders; a switch shows capitals only.
 - **Movement**: left, right, up, down or still; stepless speed; smooth glide between the dots (or dot by dot like an old board); blink, wave, mirror.
 - **Colours and backgrounds**: style colour, swatches, any colour, rainbow; black, colour, gradient, your own photo (stays on the device), stars, plasma.
-- **Clock** with weekday and date, seconds optional, 24 or 12 hours, in 10 styles: LED, flip clock, 7 segment, Nixie tubes, neon, terminal, minimal, word clock, binary, analogue. Optional text running under it.
+- **Clock** with weekday and date, seconds optional, 24 or 12 hours, in 37 styles. Digital: LED, flip clock, 7 segment, Nixie tubes, neon, terminal, minimal, LCD, counter, pixel game, upright, bold and outline, scoreboard, Roman numerals, big seconds. Analogue: plain, classic Roman, modern, pilot, diver, neon ring, LED ring, radar, 24 hours, kids clock, dots only. Special: word clock, binary, rings, bars, dot field, world clock, tear-off calendar, sun arc, hourglass, day in per cent, colour clock. Optional text running under it.
+- **Start with a tap**: after "Play" the screen stays black until you tap, so you can hold the phone up first (can be switched off). The picture follows how the phone is held: upright plays upright, sideways plays sideways.
+- **The screen stays on** while playing (Wake Lock, asked for again whenever the system drops it; on the iPhone in the home screen app from iOS 18.4).
 - **Night mode** (on, off, or by time): the background is exactly `#000000`, so on OLED screens those pixels are switched off. No grey parts, no textures. Dimming and red or amber night colours.
 - **Burn-in protection** for everything shown: the content moves a few pixels on a slow, irregular path; standing content (clock, still text) jumps to a new place every 3 minutes. A built-in black test counts the pixels that are fully off.
 - **Never locked out**: two taps anywhere stop it (one tap if you prefer), Escape and the back gesture too.
@@ -49,6 +52,7 @@ php tools/build.php [version]   # src/ and assets/ -> dist/index.php + SHA256SUM
 php tests/run.php               # build, routes, headers, self update against a fake GitHub
 node --test tests/*.test.js              # logic: font, clock, word clock, night mode, pixel shift, texts
 node tests/browser.js           # Chromium: screens from 320 px to 4K, all styles, taps, night black, offline
+node tests/combos.js            # Chromium: every style x direction x effect and every clock: errors, light, frame time, night black
 node tools/make-icons.js        # redraw the icons (committed PNGs)
 ```
 

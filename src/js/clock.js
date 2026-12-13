@@ -30,28 +30,84 @@
     return px;
   }
 
+  // A small picture per digit, drawn once: clocks with seconds then only
+  // put pictures together instead of drawing glowing text every second.
+  function glyph(r, key, w, h, m, draw) {
+    if (!r.glyphs) r.glyphs = new Map();
+    key += '|' + r.dpr + '|' + Math.round(w * 10) + '|' + Math.round(h * 10);
+    let gl = r.glyphs.get(key);
+    if (!gl) {
+      if (r.glyphs.size > 300) r.glyphs.clear();
+      const c = LT.makeCanvas((w + 2 * m) * r.dpr, (h + 2 * m) * r.dpr);
+      const x = c.getContext('2d');
+      x.scale(r.dpr, r.dpr);
+      x.textBaseline = 'middle';
+      draw(x, m, m);
+      gl = { c: c, m: m, w: w + 2 * m, h: h + 2 * m };
+      r.glyphs.set(key, gl);
+    }
+    return gl;
+  }
+  function putGlyph(ctx, gl, x, y) { ctx.drawImage(gl.c, x - gl.m, y - gl.m, gl.w, gl.h); }
+
   function centerText(ctx, str, x, y) {
     ctx.textAlign = 'center';
     ctx.fillText(str, x, y);
     ctx.textAlign = 'left';
   }
 
+  // Most clocks change once a second at most: they are drawn into a canvas
+  // of their own when the time changes and only moved in between. Clocks
+  // with motion (hands, flips, sand) set `live` and draw every frame.
+  LT.CLOCK_LIVE = { flip: true, analog: true };
+  LT.CLOCK_KEY = { terminal: (e) => Math.floor(e.t * 1.6) % 2 };
   LT.drawClock = function (r, ctx, e) {
     const cfg = r.cfg;
     const c = cfg.clock || {};
     const id = LT.CLOCK_STYLES.indexOf(c.style) >= 0 ? c.style : 'led';
     const d = e.date;
     const ticker = !!(c.ticker && c.tickerText);
+    const live = !!LT.CLOCK_LIVE[id];
+    const jx = live ? e.jx : 0, jy = live ? e.jy : 0;
     const bw = e.W * 0.8;
     const bh = e.H * (ticker ? 0.64 : 0.78);
-    const bx = (e.W - bw) / 2 + e.jx;
-    const by = (ticker ? e.H * 0.05 : (e.H - bh) / 2) + e.jy;
+    const bx = (e.W - bw) / 2 + jx;
+    const by = (ticker ? e.H * 0.05 : (e.H - bh) / 2) + jy;
     const time = LT.timeText(d, { seconds: !!c.seconds, h12: !!c.h12 });
     const showDate = c.date !== false;
     const dateLong = showDate ? LT.dateText(d, e.lang, { weekday: c.weekday !== false }) : '';
     const box = { x: bx, y: by, w: bw, h: bh, th: showDate ? bh * 0.72 : bh, dy: by + bh * 0.8, dh: bh * 0.2 };
-    LT.CLOCK_DRAW[id](r, ctx, e, box, time, dateLong, c);
+    if (live) {
+      LT.CLOCK_DRAW[id](r, ctx, e, box, time, dateLong, c);
+    } else {
+      const extra = LT.CLOCK_KEY[id] ? LT.CLOCK_KEY[id](e, c) : '';
+      const key = [id, time, dateLong, e.W, e.H, r.dpr, e.color, e.night, e.lang, !!c.seconds, !!c.h12, ticker, r.cfg.offDots !== false, extra].join('|');
+      let cc = r.clockCache;
+      if (!cc || cc.key !== key) {
+        if (!cc) cc = r.clockCache = { canvas: LT.makeCanvas(1, 1), key: '' };
+        const cv = cc.canvas;
+        const cw = Math.ceil(e.W * r.dpr), ch = Math.ceil(e.H * r.dpr);
+        if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+        const x = cv.getContext('2d');
+        x.setTransform(1, 0, 0, 1, 0, 0);
+        x.globalAlpha = 1;
+        x.clearRect(0, 0, cw, ch);
+        x.setTransform(r.dpr, 0, 0, r.dpr, 0, 0);
+        x.textBaseline = 'middle';
+        x.textAlign = 'left';
+        LT.CLOCK_DRAW[id](r, x, Object.assign({}, e, { jx: 0, jy: 0 }), box, time, dateLong, c);
+        LT.noGlow(x);
+        cc.key = key;
+      }
+      ctx.drawImage(cc.canvas, e.jx, e.jy, e.W, e.H);
+    }
     if (ticker) drawTicker(ctx, e, c.tickerText);
+  };
+
+  // Draws text in a text style (draw, or base plus live) for the clocks.
+  LT.styleText = function (ctx, st, text, x, y, px, e) {
+    (st.draw || st.base).call(st, ctx, text, x, y, px, e);
+    if (st.live) { ctx.font = st.font(px); st.live(ctx, text, x, y, px, e, ctx.measureText(text).width); }
   };
 
   function drawTicker(ctx, e, text) {
@@ -194,7 +250,8 @@
         diamond(ctx, x + dw * 0.25, y + dh * 0.68, s);
         LT.noGlow(ctx);
       } else {
-        segDigit(ctx, e, x, y, dw, dh, SEG[ch] || '', offC);
+        const gl = glyph(r, 'seg|' + ch + '|' + e.color + '|' + offC, dw, dh, dw * 0.3, (g, gx, gy) => segDigit(g, e, gx, gy, dw, dh, SEG[ch] || '', offC));
+        putGlyph(ctx, gl, x, y);
       }
       x += dw * unit(ch);
     }
@@ -269,24 +326,27 @@
         ctx.beginPath(); ctx.arc(x + w / 2, y + th * 0.66, w * 0.14, 0, 6.3); ctx.fill();
         LT.noGlow(ctx);
       } else {
-        if (!e.night) {
-          const gr = ctx.createLinearGradient(x, 0, x + w, 0);
-          gr.addColorStop(0, 'rgba(70,50,35,0.55)'); gr.addColorStop(0.5, 'rgba(25,18,12,0.35)'); gr.addColorStop(1, 'rgba(70,50,35,0.55)');
-          ctx.fillStyle = gr;
-          LT.roundRect(ctx, x, y, w, th, w * 0.45);
-          ctx.fill();
-          ctx.font = fnt;
-          ctx.fillStyle = 'rgba(255,170,90,0.06)';
-          for (const n of '0123456789') centerText(ctx, n, x + w / 2, y + th / 2);
-        }
-        ctx.font = fnt;
-        LT.glow(ctx, e, e.color, w * 0.35);
-        ctx.fillStyle = e.color;
-        centerText(ctx, ch, x + w / 2, y + th / 2);
-        LT.glow(ctx, e, e.color, w * 0.08);
-        ctx.fillStyle = LT.mixWhite(e.color.charAt(0) === '#' ? e.color : '#ff8a2a', 0.55);
-        centerText(ctx, ch, x + w / 2, y + th / 2);
-        LT.noGlow(ctx);
+        const gl = glyph(r, 'nixie|' + ch + '|' + e.color + '|' + e.night, w, th, w * 0.5, (g, gx, gy) => {
+          if (!e.night) {
+            const gr = g.createLinearGradient(gx, 0, gx + w, 0);
+            gr.addColorStop(0, 'rgba(70,50,35,0.55)'); gr.addColorStop(0.5, 'rgba(25,18,12,0.35)'); gr.addColorStop(1, 'rgba(70,50,35,0.55)');
+            g.fillStyle = gr;
+            LT.roundRect(g, gx, gy, w, th, w * 0.45);
+            g.fill();
+            g.font = fnt;
+            g.fillStyle = 'rgba(255,170,90,0.06)';
+            for (const n of '0123456789') centerText(g, n, gx + w / 2, gy + th / 2);
+          }
+          g.font = fnt;
+          LT.glow(g, e, e.color, w * 0.35);
+          g.fillStyle = e.color;
+          centerText(g, ch, gx + w / 2, gy + th / 2);
+          LT.glow(g, e, e.color, w * 0.08);
+          g.fillStyle = LT.mixWhite(e.color.charAt(0) === '#' ? e.color : '#ff8a2a', 0.55);
+          centerText(g, ch, gx + w / 2, gy + th / 2);
+          LT.noGlow(g);
+        });
+        putGlyph(ctx, gl, x, y);
       }
       x += w + tw * 0.1;
     }
@@ -298,11 +358,17 @@
     const st = LT.style('neon');
     const px = fit(ctx, time, st.font, box.w, box.th * 0.85);
     const w = ctx.measureText(time).width;
-    st.draw(ctx, time, box.x + (box.w - w) / 2, box.y + box.th / 2, px, e);
+    let x = box.x + (box.w - w) / 2;
+    for (const ch of Array.from(time)) {
+      ctx.font = st.font(px);
+      const cw = ctx.measureText(ch).width;
+      r.drawCached(ctx, e, st, ch, x, box.y + box.th / 2, px);
+      x += cw;
+    }
     if (dateLong) {
       const dp = fit(ctx, dateLong, st.font, box.w, box.dh * 0.8);
       const dw = ctx.measureText(dateLong).width;
-      st.draw(ctx, dateLong, box.x + (box.w - dw) / 2, box.dy + box.dh / 2, dp, e);
+      r.drawCached(ctx, e, st, dateLong, box.x + (box.w - dw) / 2, box.dy + box.dh / 2, dp);
     }
   };
 
@@ -313,13 +379,13 @@
     const px = fit(ctx, line + '_', st.font, box.w, box.th * 0.7);
     const w = ctx.measureText(line + '_').width;
     e.last = true;
-    st.draw(ctx, line, box.x + (box.w - w) / 2, box.y + box.th / 2, px, e);
+    LT.styleText(ctx, st, line, box.x + (box.w - w) / 2, box.y + box.th / 2, px, e);
     if (dateLong) {
       const dl = '$ ' + dateLong;
       const dp = fit(ctx, dl, st.font, box.w, box.dh * 0.7);
       const dw = ctx.measureText(dl).width;
       e.last = false;
-      st.draw(ctx, dl, box.x + (box.w - dw) / 2, box.dy + box.dh / 2, dp, e);
+      LT.styleText(ctx, st, dl, box.x + (box.w - dw) / 2, box.dy + box.dh / 2, dp, e);
     }
   };
 
@@ -433,4 +499,16 @@
   };
 
   LT.CLOCK_DRAW = D;
+  LT.CLOCK_COLORS = COLORS;
+  LT.CLOCK_GROUP = { led: 'digital', flip: 'digital', seg7: 'digital', nixie: 'digital', neon: 'digital', terminal: 'digital', minimal: 'digital', words: 'special', binary: 'special', analog: 'analog' };
+  LT.clockKit = { fit: fit, centerText: centerText, dateLine: dateLine, segDigit: segDigit, diamond: diamond, cfgOff: cfgOff, SEG: SEG };
+  // New clocks (clock2.js) register here.
+  LT.addClock = function (id, color, group, draw, opts) {
+    COLORS[id] = color;
+    if (LT.CLOCK_STYLES.indexOf(id) < 0) LT.CLOCK_STYLES.push(id);
+    LT.CLOCK_GROUP[id] = group;
+    D[id] = draw;
+    if (opts && opts.live) LT.CLOCK_LIVE[id] = true;
+    if (opts && opts.key) LT.CLOCK_KEY[id] = opts.key;
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

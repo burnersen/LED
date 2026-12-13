@@ -48,3 +48,5 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.63.0
           npx playwright install --with-deps chromium
           node tests/browser.js
+      - name: every combination of settings
+        run: node tests/combos.js

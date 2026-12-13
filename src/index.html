@@ -32,7 +32,7 @@
 
   <section id="tab-text" class="tab">
     <label class="field"><span data-t="text">Dein Text</span>
-      <textarea id="text" rows="2" maxlength="2000" autocomplete="off" autocapitalize="characters" spellcheck="false"></textarea>
+      <textarea id="text" rows="2" maxlength="2000" autocomplete="off" autocapitalize="sentences" spellcheck="false"></textarea>
     </label>
     <p class="hint" data-t="textHint"></p>
     <div id="recent" class="chips small"></div>
@@ -70,7 +70,7 @@
 
   <section id="tab-clock" class="tab" hidden>
     <h2 data-t="clockStyle">Uhrstil</h2>
-    <div id="clockStyles" class="chips"></div>
+    <div id="clockStyles"></div>
     <h2 data-t="show">Anzeige</h2>
     <div id="clockOpts" class="toggles"></div>
     <label class="field"><span data-t="ticker">Lauftext unter der Uhr</span>
@@ -100,6 +100,10 @@
     <h2 data-t="blackTest">Schwarz-Test</h2>
     <button type="button" id="blackTest" class="btn" data-t="blackTestRun">Test starten</button>
     <p id="blackResult" class="hint"></p>
+
+    <h2 data-t="tapStart">Starten</h2>
+    <div id="tapStarts" class="chips"></div>
+    <p class="hint" data-t="tapStartNote"></p>
 
     <h2 data-t="stopWith">Beenden mit</h2>
     <div id="stopTaps" class="chips"></div>

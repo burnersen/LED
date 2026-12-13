@@ -121,8 +121,18 @@
 
     restart(now) { this.start = now; }
 
+    // Plain black, for the wait before "tap to start".
+    clear() {
+      const ctx = this.ctx;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+
     resize(cssW, cssH, dpr) {
-      const d = Math.min(3, Math.max(1, dpr || 1));
+      // Above 2 the eye sees no difference, but the phone has to fill twice the pixels.
+      const d = Math.min(2, Math.max(1, dpr || 1));
       const w = Math.max(1, Math.round(cssW * d)), h = Math.max(1, Math.round(cssH * d));
       if (this.canvas.width !== w || this.canvas.height !== h) {
         this.canvas.width = w;
@@ -173,8 +183,11 @@
       // Burn-in shift: the whole content moves slowly (not in the preview).
       const shiftOn = !this.preview;
       const sh = shiftOn ? LT.pixelShift(t + (cfg.shiftSeed || 0), cfg.shift) : { x: 0, y: 0 };
-      ctx.translate(sh.x, sh.y);
-      if (cfg.mirror) { ctx.translate(W, 0); ctx.scale(-1, 1); }
+      // Whole device pixels: drawing cached pictures 1:1 is fast and sharp.
+      const snap = (v) => Math.round(v * dpr) / dpr;
+      ctx.translate(snap(sh.x), snap(sh.y));
+      // Matrix styles mirror their bitmap instead (flipped sprites are slow to draw).
+      if (cfg.mirror && !(style && style.kind === 'matrix')) { ctx.translate(W, 0); ctx.scale(-1, 1); }
 
       // Jumps of standing content, with a short fade.
       const jump = this.jumpState(t, shiftOn);
@@ -187,11 +200,13 @@
       const colorAuto = !cfg.color || cfg.color === 'auto';
       let color = colorAuto ? (style ? style.color : '#ff3b30') : cfg.color;
       if (cfg.mode === 'clock' && colorAuto) color = LT.clockColor(cfg.clock && cfg.clock.style);
+      // Styles with dark text on a light background need a light colour on black.
+      if (night && colorAuto && style && style.nightColor) color = style.nightColor;
       if (night && cfg.night && cfg.night.color && cfg.night.color !== 'keep') color = NIGHT_COLORS[cfg.night.color] || color;
 
       const e = {
         W, H, t, dpr, night, color, colorAuto, speed: Number(cfg.speed) || 5, text: cfg.text || '',
-        jx: jump.x * W * 0.09, jy: jump.y * H * 0.08, date, lang: cfg.lang, preview: this.preview,
+        jx: snap(jump.x * W * 0.09), jy: snap(jump.y * H * 0.08), snap: snap, date, lang: cfg.lang, preview: this.preview, r: this, dir: cfg.dir,
       };
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
@@ -250,7 +265,7 @@
       }
       if (bg === 'stars') { this.paintStars(ctx, W, H, t); return; }
       if (bg === 'plasma') { this.paintPlasma(ctx, W, H, t); return; }
-      if (bg === 'comic' || bg === 'chalk' || /^(radial|linear):/.test(bg)) {
+      if (bg === 'comic' || bg === 'chalk' || /^(radial|linear):/.test(bg) || (LT.BG_MAKERS && LT.BG_MAKERS[bg])) {
         if (!this.bgCache || this.bgCache.key !== bg + W + 'x' + H) {
           this.bgCache = { key: bg + W + 'x' + H, canvas: this.makeStaticBg(bg, W, H) };
         }
@@ -265,7 +280,9 @@
       const c = makeCanvas(W * d, H * d);
       const x = c.getContext('2d');
       x.scale(d, d);
-      if (bg === 'comic') {
+      if (LT.BG_MAKERS && LT.BG_MAKERS[bg]) {
+        LT.BG_MAKERS[bg](x, W, H);
+      } else if (bg === 'comic') {
         x.fillStyle = '#ffd400'; x.fillRect(0, 0, W, H);
         x.fillStyle = 'rgba(255,120,0,0.55)';
         const s = Math.max(8, H / 28);
@@ -329,7 +346,8 @@
       const cell = cellDev / dpr;
       const rows = Math.floor(H / cell);
       const cols = Math.floor(W / cell);
-      return { cell, cellDev, rows, cols, mx: (W - cols * cell) / 2, my: (H - rows * cell) / 2 };
+      const sn = (v) => Math.round(v * dpr) / dpr;
+      return { cell, cellDev, rows, cols, mx: sn((W - cols * cell) / 2), my: sn((H - rows * cell) / 2) };
     }
 
     // A pre-drawn dot (with its glow) for a colour; cached.
@@ -360,6 +378,39 @@
           x.beginPath(); x.arc(cx, cy, r, 0, 6.3); x.fill();
           break;
         }
+        case 'diamond': {
+          x.beginPath(); x.moveTo(cx, cy - r); x.lineTo(cx + r, cy); x.lineTo(cx, cy + r); x.lineTo(cx - r, cy); x.closePath(); x.fill();
+          break;
+        }
+        case 'heart': {
+          x.beginPath();
+          x.moveTo(cx, cy + r * 0.85);
+          x.bezierCurveTo(cx - r * 1.3, cy - r * 0.1, cx - r * 0.6, cy - r * 1.1, cx, cy - r * 0.35);
+          x.bezierCurveTo(cx + r * 0.6, cy - r * 1.1, cx + r * 1.3, cy - r * 0.1, cx, cy + r * 0.85);
+          x.fill();
+          break;
+        }
+        case 'star': {
+          x.beginPath();
+          for (let k = 0; k < 10; k++) {
+            const rr = k % 2 ? r * 0.45 : r, a = (k / 10) * Math.PI * 2 - Math.PI / 2;
+            x.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+          }
+          x.closePath(); x.fill();
+          break;
+        }
+        case 'plus': {
+          const a = r * 0.36;
+          x.fillRect(cx - r, cy - a, r * 2, a * 2);
+          x.fillRect(cx - a, cy - r, a * 2, r * 2);
+          break;
+        }
+        case 'ring': {
+          x.lineWidth = Math.max(1, r * 0.42);
+          x.strokeStyle = color;
+          x.beginPath(); x.arc(cx, cy, r * 0.78, 0, 6.3); x.stroke();
+          break;
+        }
         case 'flipdot': {
           x.beginPath(); x.arc(cx, cy, r, 0, 6.3); x.fill();
           x.shadowBlur = 0;
@@ -386,10 +437,17 @@
     // Colour of one lit dot.
     dotColor(style, e, bx, by, bmCol) {
       if (bmCol) return bmCol;
+      if (e.night && e.colorAuto && style.nightColor) return e.color;
       const mode = e.colorAuto ? style.color : (e.night ? e.color : (this.cfg.color || style.color));
       if (e.night && this.cfg.night && this.cfg.night.color && this.cfg.night.color !== 'keep') return e.color;
       if (mode === 'rainbow') return 'hsl(' + (Math.round(((bx * 7 - e.t * 70) % 360 + 360) % 360 / 15) * 15) + ',100%,58%)';
       if (mode === 'cycle') return 'hsl(' + (Math.round(((e.t * 40 + by * 9) % 360) / 20) * 20) + ',100%,55%)';
+      if (mode === 'mosaic') return 'hsl(' + (Math.floor(LT.hash(bx, by) * 12) * 30) + ',90%,' + (48 + Math.floor(LT.hash(by, bx, 2) * 3) * 8) + '%)';
+      if (mode === 'firerows') {
+        const h = this.lastBmH || 7;
+        const k = Math.min(1, Math.max(0, by / h + (LT.hash(bx, Math.floor(e.t * 8)) - 0.5) * 0.25));
+        return 'hsl(' + (Math.round((52 - k * 52) / 4) * 4) + ',100%,' + (Math.round((70 - k * 22) / 4) * 4) + '%)';
+      }
       if (mode === 'xmas') return ['#ff2a2a', '#2bff5a', '#3a7bff', '#ffd21f', '#ff4fd8', '#ff8a1a'][Math.floor(LT.hash(bx, by) * 6)];
       return e.color.charAt(0) === '#' || e.color.indexOf('rgb') === 0 ? e.color : '#ff3b30';
     }
@@ -414,7 +472,7 @@
     }
 
     cachedBitmap(key, make) {
-      if (this.bmCache.size > 200) this.bmCache.clear();
+      if (this.bmCache.size > 600) this.bmCache.clear();
       let bm = this.bmCache.get(key);
       if (!bm) { bm = make(); this.bmCache.set(key, bm); }
       return bm;
@@ -446,7 +504,22 @@
         });
       }
 
+      if (cfg.mirror) {
+        const src = bm;
+        bm = this.cachedBitmap('mirror|' + rowsWanted + '|' + pf + '|' + cfg.dir + '|' + cfg.text, () => {
+          const out = LT.bitmap(src.w, src.h);
+          for (let y = 0; y < src.h; y++) for (let x = 0; x < src.w; x++) {
+            out.on[y * src.w + x] = src.on[y * src.w + src.w - 1 - x];
+            if (src.col && src.col[y * src.w + src.w - 1 - x]) {
+              if (!out.col) out.col = new Array(src.w * src.h).fill(null);
+              out.col[y * src.w + x] = src.col[y * src.w + src.w - 1 - x];
+            }
+          }
+          return out;
+        });
+      }
       const v = LT.speedFactor(cfg.speed) * H;
+      this.lastBmH = bm.h;
       const cw = bm.w * gm.cell, ch = bm.h * gm.cell;
       let ox, oy; // content origin in screen px (inside the grid area)
       const gridW = gm.cols * gm.cell, gridH = gm.rows * gm.cell;
@@ -462,7 +535,9 @@
         const p = LT.scrollPos(e.t, v, gridW, cw);
         ox = cfg.dir === 'right' ? gridW - p - cw : p;
       }
+      if (cfg.mirror) ox = gridW - ox - cw;
       if (cfg.smooth === false) { ox = Math.round(ox / gm.cell) * gm.cell; oy = Math.round(oy / gm.cell) * gm.cell; }
+      ox = e.snap(ox); oy = e.snap(oy);
 
       // The grid moves with the fraction, so dots and text stay aligned.
       const fx = ox - Math.floor(ox / gm.cell) * gm.cell;
@@ -518,16 +593,52 @@
       };
       const v = LT.speedFactor(cfg.speed) * H;
       const wave = !!cfg.wave;
+      // Cacheable styles are drawn once into small canvases and only moved;
+      // `live` draws the parts that change every frame (cursor, sparks).
+      const cacheable = !!(style.cache || style.base);
+      // Live styles draw only the characters that can be seen: a long text
+      // costs no more than a short one.
+      const visible = (str, x, p) => {
+        const chars = LT.chars(str);
+        if (chars.length < 12) return { str: str, x: x };
+        const key = 'v|' + style.id + '|' + Math.round(p * 10) + '|' + str;
+        let pre = this.bmCache.get(key);
+        if (!pre) {
+          pre = [0];
+          let acc = 0;
+          for (const ch of chars) { acc += measure(ch, p); pre.push(acc); }
+          this.bmCache.set(key, pre);
+        }
+        let i0 = 0, i1 = chars.length;
+        while (i0 < chars.length && x + pre[i0 + 1] < -p) i0++;
+        while (i1 > i0 && x + pre[i1 - 1] > W + p) i1--;
+        return { str: chars.slice(i0, i1).join(''), x: x + pre[i0] };
+      };
+      const one = (str, x, y, p) => {
+        if (cacheable) { this.drawCached(ctx, e, style, str, x, y, p); return; }
+        if (!wave && !style.whole) { const v = visible(str, x, p); style.draw(ctx, v.str, v.x, y, p, e); return; }
+        style.draw(ctx, str, x, y, p, e);
+      };
       const draw = (str, x, y, p, last) => {
-        e.last = last;
-        if (!wave && style.cache) { this.drawCached(ctx, e, style, str, x, y, p); return; }
-        if (!wave) { style.draw(ctx, str, x, y, p, e); return; }
+        if (!wave) {
+          e.last = last;
+          one(str, x, y, p);
+          if (style.live) style.live(ctx, str, x, y, p, e, measure(str, p));
+          return;
+        }
+        const chars = LT.chars(str);
         let xx = x;
-        LT.chars(str).forEach((ch, i) => {
-          const dy = Math.sin(i * 0.6 + e.t * 4) * p * 0.12;
-          style.draw(ctx, ch, xx, y + dy, p, e);
-          xx += measure(ch, p);
+        chars.forEach((ch, i) => {
+          const cw = measure(ch, p);
+          if (xx + cw > -p && xx < W + p) {
+            const dy = Math.sin(i * 0.6 + e.t * 4) * p * 0.12;
+            e.last = last && i === chars.length - 1;
+            one(ch, xx, y + dy, p);
+            if (style.live) style.live(ctx, ch, xx, y + dy, p, e, cw);
+          }
+          xx += cw;
         });
+        e.last = false;
       };
 
       if (!vertical) {
@@ -563,7 +674,7 @@
   Renderer.prototype.drawCached = function (ctx, e, style, str, x, y, px) {
     const dpr = this.dpr;
     const key = 'c|' + style.id + '|' + e.color + '|' + e.night + '|' + Math.round(px * 10) + '|' + dpr + '|' + str;
-    if (this.bmCache.size > 200) this.bmCache.clear();
+    if (this.bmCache.size > 600) this.bmCache.clear();
     let pieces = this.bmCache.get(key);
     if (!pieces) {
       pieces = [];
@@ -578,23 +689,26 @@
         const piece = chars.slice(start, end).join('');
         const offset = measure(chars.slice(0, start).join(''));
         const w = measure(piece);
-        const c = makeCanvas((w + pad * 2) * dpr, (px * 1.6 + pad) * dpr);
+        const hh = px * (style.tall || 1.6) + pad;
+        const c = makeCanvas((w + pad * 2) * dpr, hh * dpr);
         const cx = c.getContext('2d');
         cx.scale(dpr, dpr);
         cx.textBaseline = 'middle';
-        const e0 = Object.assign({}, e, { t: 0, last: false });
-        style.draw(cx, piece, pad, (px * 1.6 + pad) / 2, px, e0);
-        pieces.push({ c: c, off: offset, pad: pad, h: px * 1.6 + pad, w: w });
+        const e0 = Object.assign({}, e, { t: 0, last: false, pieceIndex: start });
+        (style.base || style.draw).call(style, cx, piece, pad, hh / 2, px, e0);
+        pieces.push({ c: c, off: offset, pad: pad, h: hh, w: w });
         start = end;
       }
       this.bmCache.set(key, pieces);
     }
     const a = ctx.globalAlpha;
     if (style.flicker) ctx.globalAlpha = a * style.flicker(e);
+    const j = style.jitter ? style.jitter(e, px) : 0;
+    const sn = (v) => Math.round(v * dpr) / dpr;
     for (const p of pieces) {
-      const px0 = x + p.off - p.pad;
+      const px0 = sn(x + j + p.off - p.pad);
       if (px0 > e.W || px0 + p.w + p.pad * 2 < 0) continue;
-      ctx.drawImage(p.c, px0, y - p.h / 2, p.c.width / dpr, p.c.height / dpr);
+      ctx.drawImage(p.c, px0, sn(y - p.h / 2), p.c.width / dpr, p.c.height / dpr);
     }
     ctx.globalAlpha = a;
   };

@@ -10,12 +10,13 @@ const fs = require('fs');
 const path = require('path');
 require('../src/js/core.js');
 require('../src/js/styles.js');
+require('../src/js/styles2.js');
 require('../src/js/i18n.js');
 const LT = globalThis.LT;
 
-test('every glyph has 7 rows of equal width and only 0 and 1', () => {
+test('every glyph has 7 rows (9 with a descender) of equal width and only 0 and 1', () => {
   for (const [ch, rows] of Object.entries(LT.FONT)) {
-    assert.equal(rows.length, 7, ch);
+    assert.ok(rows.length === 7 || rows.length === 7 + LT.FONT_DESC, ch);
     for (const r of rows) {
       assert.equal(r.length, rows[0].length, ch);
       assert.match(r, /^[01]+$/, ch);
@@ -27,8 +28,15 @@ test('text to bitmap: widths, spacing, lower case and umlauts', () => {
   const bm = LT.textBitmap('HI');
   assert.equal(bm.h, 7);
   assert.equal(bm.w, 5 + 1 + 3);
-  assert.equal(LT.textBitmap('hallo').w, LT.textBitmap('HALLO').w);
-  assert.ok(LT.glyph('ä') && LT.glyph('ß') && LT.glyph('❤'));
+  // Lower case has its own letters; descenders make the line 9 rows high.
+  for (const ch of 'abcdefghijklmnopqrstuvwxyzäöüß') assert.ok(LT.glyph(ch), ch);
+  assert.notDeepEqual(LT.glyph('a'), LT.glyph('A'));
+  assert.equal(LT.textBitmap('hallo').h, 7);
+  assert.equal(LT.textBitmap('Tag').h, 9);
+  const tag = LT.textBitmap('Tag');
+  assert.equal(tag.on[8 * tag.w + 13], 1); // the tail of the g
+  assert.ok(LT.glyph('ä') && LT.glyph('ß') && LT.glyph('ẞ') && LT.glyph('❤'));
+  assert.ok(LT.glyph('é') === LT.glyph('É') || LT.glyph('é') === null);
   // Unknown characters ask the fallback and never break.
   let asked = '';
   const b2 = LT.textBitmap('A😀', (ch, h) => { asked = ch; const x = LT.bitmap(7, h); x.on[0] = 1; return x; });
@@ -149,7 +157,7 @@ test('styles: unique ids, every style has a label in both languages', () => {
   assert.ok(ids.length >= 24);
   for (const s of LT.STYLES) {
     assert.ok(['matrix', 'font', 'special'].includes(s.kind), s.id);
-    if (s.kind === 'font') assert.equal(typeof s.draw, 'function', s.id);
+    if (s.kind === 'font') assert.equal(typeof (s.draw || s.base), 'function', s.id);
     if (s.kind === 'special') assert.equal(typeof s.special, 'function', s.id);
     for (const l of ['de', 'en']) {
       assert.ok(LT.TEXTS[l]['s_' + s.id], l + ' s_' + s.id);

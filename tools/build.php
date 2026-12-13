@@ -18,7 +18,7 @@ if ($version !== 'dev' && !preg_match('/^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$/', $ver
     exit(2);
 }
 
-$jsFiles = array('core.js', 'styles.js', 'render.js', 'clock.js', 'i18n.js', 'ui.js');
+$jsFiles = array('core.js', 'styles.js', 'styles2.js', 'render.js', 'clock.js', 'clock2.js', 'i18n.js', 'ui.js');
 $js = '';
 foreach ($jsFiles as $f) {
     $js .= "// ---- $f ----\n" . file_get_contents("$root/src/js/$f") . "\n";

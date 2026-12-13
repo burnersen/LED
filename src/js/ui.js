@@ -22,13 +22,13 @@
     bg: 'auto', bgColor: '#101038', bgColor2: '#003b46', bgImage: '',
     clock: { style: 'led', seconds: false, date: true, weekday: true, h12: false, ticker: false, tickerText: '', color: 'auto', speed: 4 },
     night: { mode: 'off', from: '22:00', to: '07:00', brightness: 0.35, color: 'red' },
-    shift: 'normal', rotate: 'cw', lang: 'auto', stopTaps: 2,
+    shift: 'normal', rotate: 'off', lang: 'auto', stopTaps: 2, tapStart: true, caps: false, cfgVer: 2,
   };
   const SWATCHES = ['#ff3b30', '#ff9500', '#ffd21f', '#39ff6a', '#00e5ff', '#3d7bff', '#a259ff', '#ff4fd8', '#ffffff'];
 
   const $ = (id) => document.getElementById(id);
   let state = { cfg: null, favs: [], recent: [], tab: 'text' };
-  let preview, player, playing = false, playStart = 0, firstTap = 0, hintTimer = 0, raf = 0, prevRaf = 0, wakeLock = null, installEvt = null;
+  let preview, player, playing = false, armed = false, playStart = 0, firstTap = 0, hintTimer = 0, raf = 0, prevRaf = 0, wakeLock = null, installEvt = null;
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function merge(def, v) {
@@ -45,6 +45,8 @@
     let raw = null;
     try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (err) { raw = null; }
     state.cfg = merge(DEFAULTS, raw && raw.cfg);
+    // Version 1.0 turned the picture by default; now it follows how the phone is held.
+    if (raw && raw.cfg && !raw.cfg.cfgVer) state.cfg.rotate = 'off';
     state.favs = Array.isArray(raw && raw.favs) ? raw.favs.slice(0, 50) : [];
     state.recent = Array.isArray(raw && raw.recent) ? raw.recent.filter((s) => typeof s === 'string').slice(0, 8) : [];
     try { state.cfg.bgImage = localStorage.getItem(KEY_BG) || ''; } catch (err) { state.cfg.bgImage = ''; }
@@ -66,6 +68,11 @@
     c.mode = state.tab === 'clock' ? 'clock' : (state.tab === 'settings' ? state.cfg.mode : 'text');
     if (c.mode === 'clock') { c.color = c.clock.color; c.speed = c.clock.speed; }
     c.lang = LT.lang;
+    if (c.caps) {
+      const up = (t) => String(t || '').replace(/ß/g, 'ẞ').toUpperCase();
+      c.text = up(c.text);
+      c.clock.tickerText = up(c.clock.tickerText);
+    }
     if (forPreview) c.rotate = 'off';
     return c;
   }
@@ -179,6 +186,7 @@
     $('bgExtra').hidden = !(c.bg === 'color' || c.bg === 'gradient' || c.bg === 'image');
 
     toggleRow($('fx'), [
+      { label: 'fxCaps', get: () => c.caps, set: (v) => { c.caps = v; } },
       { label: 'fxBlink', get: () => c.blink, set: (v) => { c.blink = v; } },
       { label: 'fxWave', get: () => c.wave, set: (v) => { c.wave = v; } },
       { label: 'fxMirror', get: () => c.mirror, set: (v) => { c.mirror = v; } },
@@ -205,7 +213,7 @@
       l.textContent = f.cfg.text + '  ·  ' + LT.T('s_' + f.cfg.style);
       l.addEventListener('click', () => {
         const keepImg = state.cfg.bgImage;
-        state.cfg = merge(DEFAULTS, Object.assign({}, state.cfg, f.cfg, { clock: state.cfg.clock, night: state.cfg.night, lang: state.cfg.lang, shift: state.cfg.shift, rotate: state.cfg.rotate }));
+        state.cfg = merge(DEFAULTS, Object.assign({}, state.cfg, f.cfg, { clock: state.cfg.clock, night: state.cfg.night, lang: state.cfg.lang, shift: state.cfg.shift, rotate: state.cfg.rotate, tapStart: state.cfg.tapStart, stopTaps: state.cfg.stopTaps, cfgVer: 2 }));
         state.cfg.bgImage = keepImg;
         changed();
       });
@@ -224,7 +232,18 @@
     const cl = c.clock;
     const cs = $('clockStyles');
     cs.textContent = '';
-    LT.CLOCK_STYLES.forEach((id) => cs.appendChild(chip(LT.T('c_' + id), cl.style === id, () => { cl.style = id; changed(); })));
+    for (const gname of ['digital', 'analog', 'special']) {
+      const box = document.createElement('div');
+      box.className = 'group';
+      const h = document.createElement('h3');
+      h.textContent = LT.T('cg_' + gname);
+      const row = document.createElement('div');
+      row.className = 'chips';
+      LT.CLOCK_STYLES.filter((id) => (LT.CLOCK_GROUP[id] || 'special') === gname).forEach((id) => row.appendChild(chip(LT.T('c_' + id), cl.style === id, () => { cl.style = id; changed(); })));
+      box.appendChild(h);
+      box.appendChild(row);
+      cs.appendChild(box);
+    }
     toggleRow($('clockOpts'), [
       { label: 'seconds', get: () => cl.seconds, set: (v) => { cl.seconds = v; } },
       { label: 'date', get: () => cl.date, set: (v) => { cl.date = v; } },
@@ -247,6 +266,7 @@
     choiceRow($('nightColors'), [['red', 'ncRed'], ['amber', 'ncAmber'], ['green', 'ncGreen'], ['blue', 'ncBlue'], ['white', 'ncWhite'], ['keep', 'ncKeep']], n.color, (v) => { n.color = v; });
     choiceRow($('shifts'), [['off', 'shiftOff'], ['light', 'shiftLight'], ['normal', 'shiftNormal'], ['strong', 'shiftStrong']], c.shift, (v) => { c.shift = v; });
     choiceRow($('stopTaps'), [[2, 'stopDouble'], [1, 'stopSingle']], c.stopTaps, (v) => { c.stopTaps = v; });
+    choiceRow($('tapStarts'), [[true, 'tapStartOn'], [false, 'tapStartOff']], c.tapStart, (v) => { c.tapStart = v; });
     choiceRow($('rotates'), [['off', 'rotOff'], ['cw', 'rotCw'], ['ccw', 'rotCcw']], c.rotate, (v) => { c.rotate = v; });
     choiceRow($('langs'), [['auto', 'langAuto'], ['de', 'Deutsch'], ['en', 'English']], c.lang, (v) => {
       const before = LT.T('defaultText');
@@ -287,15 +307,22 @@
     player.resize(w, h, window.devicePixelRatio || 1);
   }
 
+  // The screen must stay on while playing (a clock may run all night). The
+  // lock is lost when the page is hidden or the system takes it back, so it
+  // is asked for again on return, on every tap and every 20 seconds.
   async function lockWake() {
+    if (!playing) return;
     try {
       if ('wakeLock' in navigator && !wakeLock) {
         wakeLock = await navigator.wakeLock.request('screen');
-        wakeLock.addEventListener('release', () => { wakeLock = null; });
+        wakeLock.addEventListener('release', () => { wakeLock = null; if (playing && !document.hidden) setTimeout(lockWake, 1000); });
       }
     } catch (err) { wakeLock = null; } // not allowed here: the screen may sleep, nothing else breaks
   }
+  setInterval(() => { if (playing && !wakeLock && !document.hidden) lockWake(); }, 20000);
 
+  // Play: the stage opens. With "start with a tap" it stays black until the
+  // first tap, so the phone can be held up first; the next taps stop it.
   function play() {
     if (playing) return;
     playing = true;
@@ -306,18 +333,15 @@
     const c = renderCfg(false);
     c.shiftSeed = Math.random() * 1000;
     player.setConfig(c);
-    player.restart(performance.now());
     sizeStage();
     firstTap = 0;
-    showHint(state.cfg.stopTaps === 1 ? 'tapToStop' : 'doubleTapToStop', 1800);
     history.pushState({ playing: true }, '');
     const el = document.documentElement;
     const fs = el.requestFullscreen || el.webkitRequestFullscreen;
     if (fs) {
       try {
         const p = fs.call(el, { navigationUI: 'hide' });
-        if (p && p.then) p.then(lockOrientation, () => {});
-        else lockOrientation();
+        if (p && p.catch) p.catch(() => {});
       } catch (err) { /* no full screen API (iPhone): the home screen app is full screen already */ }
     }
     lockWake();
@@ -325,26 +349,34 @@
       const t = state.cfg.text.trim();
       if (t) { state.recent = [t].concat(state.recent.filter((s) => s !== t)).slice(0, 8); save(); }
     }
+    armed = !!state.cfg.tapStart;
+    if (armed) {
+      player.clear();
+      showHint('tapToStart', 0);
+      return;
+    }
+    run();
+  }
+
+  function run() {
+    armed = false;
+    player.restart(performance.now());
+    showHint(state.cfg.stopTaps === 1 ? 'tapToStop' : 'doubleTapToStop', 1800);
     const loop = (now) => {
       raf = requestAnimationFrame(loop);
       player.frame(now);
     };
+    cancelAnimationFrame(raf);
     raf = requestAnimationFrame(loop);
-  }
-
-  function lockOrientation() {
-    try {
-      if (state.cfg.rotate === 'off' && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {});
-    } catch (err) { /* not supported */ }
   }
 
   function stop(fromHistory) {
     if (!playing) return;
     playing = false;
+    armed = false;
     cancelAnimationFrame(raf);
     $('stage').hidden = true;
     document.documentElement.classList.remove('playing');
-    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (err) { /* ignore */ }
     const fe = document.fullscreenElement || document.webkitFullscreenElement;
     const exit = document.exitFullscreen || document.webkitExitFullscreen;
     if (fe && exit) { try { const p = exit.call(document); if (p && p.catch) p.catch(() => {}); } catch (err) { /* ignore */ } }
@@ -358,7 +390,7 @@
     hint.textContent = LT.T(key);
     hint.classList.remove('gone');
     clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => hint.classList.add('gone'), ms);
+    if (ms) hintTimer = setTimeout(() => hint.classList.add('gone'), ms); // 0: stays
   }
 
   function stopByUser(ev) {
@@ -371,6 +403,7 @@
     // count them as one.
     if (now - lastTapEvt < 80) return;
     lastTapEvt = now;
+    if (armed) { lockWake(); run(); return; }
     if (state.cfg.stopTaps === 1 || (firstTap && now - firstTap < DOUBLE_MS)) { stop(false); return; }
     firstTap = now;
     showHint('tapAgain', DOUBLE_MS);
@@ -501,7 +534,7 @@
     $('nightBright').addEventListener('input', () => { state.cfg.night.brightness = (+$('nightBright').value) / 100; changed(true); });
     $('saveFav').addEventListener('click', () => {
       const c = clone(state.cfg);
-      delete c.bgImage; delete c.clock; delete c.night; delete c.lang; delete c.shift; delete c.rotate;
+      delete c.bgImage; delete c.clock; delete c.night; delete c.lang; delete c.shift; delete c.rotate; delete c.tapStart; delete c.stopTaps; delete c.cfgVer;
       state.favs.unshift({ cfg: c });
       state.favs = state.favs.slice(0, 50);
       toast(LT.T('saved'));
@@ -549,7 +582,7 @@
     registerWorker();
   }
 
-  LT.app = { start, play, stop, state: () => state, renderCfg };
+  LT.app = { start, play, stop, state: () => state, renderCfg, status: () => ({ playing: playing, armed: armed, rotated: !!(player && player.cfg && player.cfg.rotate && player.cfg.rotate !== 'off' && player.cssH > player.cssW) }) };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })(window);

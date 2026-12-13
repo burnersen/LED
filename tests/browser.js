@@ -54,8 +54,14 @@ function freePort() {
       const fill = await p.evaluate(() => { const r = document.getElementById('screen').getBoundingClientRect(); return [r.width, r.height, innerWidth, innerHeight]; });
       check(Math.abs(fill[0] - fill[2]) < 2 && Math.abs(fill[1] - fill[3]) < 2, name + ': the stage fills the whole screen');
       const box = { x: fill[2] / 2, y: fill[3] / 2 };
-      if (dev.hasTouch) await p.touchscreen.tap(box.x, box.y); else await p.mouse.click(box.x, box.y);
-      await p.waitForTimeout(150);
+      const tap = async () => { if (dev.hasTouch) await p.touchscreen.tap(box.x, box.y); else await p.mouse.click(box.x, box.y); await p.waitForTimeout(150); };
+      check(await p.evaluate(() => LT.app.status().armed), name + ': waits for a tap before it starts');
+      check(await p.evaluate(() => !LT.app.status().rotated), name + ': follows how the device is held (no turning)');
+      await tap();
+      const st = await p.evaluate(() => LT.app.status());
+      check(st.playing && !st.armed, name + ': the first tap starts');
+      await p.waitForTimeout(500);
+      await tap();
       check(await p.evaluate(() => !document.getElementById('stage').hidden), name + ': one tap does not stop');
       if (dev.hasTouch) await p.touchscreen.tap(box.x, box.y); else await p.mouse.click(box.x, box.y);
       await p.waitForTimeout(150);

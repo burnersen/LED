@@ -64,14 +64,31 @@
 
   // Horizontal scan lines over the whole screen (only by day: on black they
   // change nothing, in the night mode they are left out on purpose).
+  // One pattern tile per alpha and dpr: a single fill instead of hundreds.
+  const lineTiles = {};
   function scanlines(ctx, e, alpha) {
-    if (e.night) return;
+    if (e.night || typeof document === 'undefined') return;
+    const key = alpha + '|' + e.dpr;
+    let tile = lineTiles[key];
+    if (!tile) {
+      tile = document.createElement('canvas');
+      tile.width = Math.max(1, Math.round(e.dpr));
+      tile.height = Math.max(3, Math.round(3 * e.dpr));
+      const x = tile.getContext('2d');
+      x.fillStyle = 'rgba(0,0,0,' + alpha + ')';
+      x.fillRect(0, 0, tile.width, Math.max(1, Math.round(e.dpr)));
+      lineTiles[key] = tile;
+    }
+    const pat = ctx.createPattern(tile, 'repeat');
+    if (!pat) return;
     ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = 'rgba(0,0,0,' + alpha + ')';
-    for (let y = 0; y < e.H; y += 3) ctx.fillRect(0, y, e.W, 1);
+    ctx.fillStyle = pat;
+    ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
     ctx.restore();
   }
+  LT.scanlines = scanlines;
 
   // ---------------- the styles ----------------
   // group: shown as a heading in the gallery. color: the style's own colour
@@ -108,16 +125,18 @@
   });
   add({
     id: 'terminal', group: 'retro', kind: 'font', color: '#39ff6a', font: (px) => font('700', px, FAM.mono), bg: 'radial:#062010:#010603',
-    draw(ctx, text, x, y, px, e) {
+    base(ctx, text, x, y, px, e) {
       ctx.font = this.font(px);
       glow(ctx, e, e.color, px * 0.18);
       ctx.fillStyle = e.color;
       ctx.fillText(text, x, y);
-      if (e.last && Math.floor(e.t * 1.6) % 2 === 0) {
-        const w = ctx.measureText(text).width;
-        ctx.fillRect(x + w + px * 0.08, y - px * 0.38, px * 0.5, px * 0.76);
-      }
       noGlow(ctx);
+    },
+    // The blinking cursor only after the very last character.
+    live(ctx, text, x, y, px, e, w) {
+      if (!e.last || Math.floor(e.t * 1.6) % 2) return;
+      ctx.fillStyle = e.color;
+      ctx.fillRect(x + w + px * 0.08, y - px * 0.38, px * 0.5, px * 0.76);
     },
     after(ctx, e) { scanlines(ctx, e, 0.35); },
   });
@@ -189,19 +208,19 @@
   });
   add({
     id: 'hologram', group: 'modern', kind: 'font', color: '#5ff5ff', font: (px) => font('700', px, FAM.round), bg: 'radial:#021821:#000307',
-    draw(ctx, text, x, y, px, e) {
+    base(ctx, text, x, y, px, e) {
       ctx.font = this.font(px);
-      const jit = hash(Math.floor(e.t * 10)) < 0.08 ? (hash(e.t) - 0.5) * px * 0.08 : 0;
-      ctx.globalAlpha *= 0.35;
+      const a = ctx.globalAlpha;
+      ctx.globalAlpha = a * 0.35;
       ctx.fillStyle = e.color;
       ctx.fillText(text, x + px * 0.05, y + px * 0.03);
-      ctx.globalAlpha /= 0.35;
-      ctx.globalAlpha *= 0.8 + 0.2 * Math.sin(e.t * 9);
+      ctx.globalAlpha = a;
       glow(ctx, e, e.color, px * 0.2);
-      ctx.fillText(text, x + jit, y);
+      ctx.fillText(text, x, y);
       noGlow(ctx);
-      ctx.globalAlpha = Math.min(1, ctx.globalAlpha / (0.8 + 0.2 * Math.sin(e.t * 9)));
     },
+    flicker(e) { return 0.8 + 0.2 * Math.sin(e.t * 9); },
+    jitter(e, px) { return hash(Math.floor(e.t * 10)) < 0.08 ? (hash(Math.floor(e.t * 40)) - 0.5) * px * 0.08 : 0; },
     after(ctx, e) { scanlines(ctx, e, 0.4); },
   });
   add({
@@ -248,39 +267,40 @@
   });
   add({
     id: 'fire', group: 'elements', kind: 'font', color: '#ff6a00', font: (px) => font('900', px, FAM.sans),
-    draw(ctx, text, x, y, px, e) {
+    base(ctx, text, x, y, px, e) {
       ctx.font = this.font(px);
-      const w = ctx.measureText(text).width;
       const gr = ctx.createLinearGradient(0, y + px * 0.5, 0, y - px * 0.6);
-      const p = (Math.sin(e.t * 7) + 1) * 0.05;
       gr.addColorStop(0, '#fff3a0');
-      gr.addColorStop(0.35 + p, '#ffb000');
+      gr.addColorStop(0.4, '#ffb000');
       gr.addColorStop(0.75, e.color);
       gr.addColorStop(1, '#b30000');
-      glow(ctx, e, e.color, px * (0.25 + 0.1 * Math.sin(e.t * 11)));
+      glow(ctx, e, e.color, px * 0.28);
       ctx.fillStyle = gr;
       ctx.fillText(text, x, y);
       noGlow(ctx);
-      // Sparks rising from the letters.
+    },
+    flicker(e) { return 0.88 + 0.12 * Math.sin(e.t * 11) * Math.sin(e.t * 7.3); },
+    // Sparks rising from the letters (only where they can be seen).
+    live(ctx, text, x, y, px, e, w) {
       const n = Math.min(90, Math.ceil(w / px) * 10);
+      const a0 = ctx.globalAlpha;
       for (let i = 0; i < n; i++) {
-        const life = (e.t * (0.6 + hash(i, 4) * 0.6) + hash(i, 5)) % 1;
         const sx = x + hash(i, 6) * w + Math.sin(e.t * 3 + i) * px * 0.05;
+        if (sx < -px || sx > e.W + px) continue;
+        const life = (e.t * (0.6 + hash(i, 4) * 0.6) + hash(i, 5)) % 1;
         const sy = y - px * 0.3 - life * px * 0.8;
-        ctx.globalAlpha *= 1 - life;
+        ctx.globalAlpha = a0 * (1 - life);
         ctx.fillStyle = life < 0.4 ? '#ffd060' : e.color;
-        ctx.beginPath();
-        ctx.arc(sx, sy, px * 0.025 * (1 - life) + 0.5, 0, 6.3);
-        ctx.fill();
-        ctx.globalAlpha /= 1 - life || 1;
+        const r = px * 0.025 * (1 - life) + 0.5;
+        ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
       }
+      ctx.globalAlpha = a0;
     },
   });
   add({
     id: 'ice', group: 'elements', kind: 'font', color: '#8fdcff', font: (px) => font('900', px, FAM.round), bg: 'linear:#061423:#01050b',
-    draw(ctx, text, x, y, px, e) {
+    base(ctx, text, x, y, px, e) {
       ctx.font = this.font(px);
-      const w = ctx.measureText(text).width;
       const gr = ctx.createLinearGradient(0, y - px * 0.5, 0, y + px * 0.5);
       gr.addColorStop(0, '#ffffff');
       gr.addColorStop(0.5, e.color);
@@ -292,14 +312,18 @@
       ctx.lineWidth = Math.max(1, px * 0.015);
       ctx.strokeStyle = 'rgba(255,255,255,0.8)';
       ctx.strokeText(text, x, y);
-      // Glints.
+    },
+    // Glints.
+    live(ctx, text, x, y, px, e, w) {
       const n = Math.ceil(w / px) * 3;
+      ctx.lineWidth = Math.max(1, px * 0.01);
       for (let i = 0; i < n; i++) {
         const a = Math.max(0, Math.sin(e.t * 2 + hash(i, 9) * 20));
         if (a < 0.6) continue;
-        const sx = x + hash(i, 7) * w, sy = y + (hash(i, 8) - 0.5) * px * 0.8, r = px * 0.06 * a;
+        const sx = x + hash(i, 7) * w;
+        if (sx < -px || sx > e.W + px) continue;
+        const sy = y + (hash(i, 8) - 0.5) * px * 0.8, r = px * 0.06 * a;
         ctx.strokeStyle = 'rgba(255,255,255,' + a + ')';
-        ctx.lineWidth = Math.max(1, px * 0.01);
         ctx.beginPath();
         ctx.moveTo(sx - r, sy); ctx.lineTo(sx + r, sy);
         ctx.moveTo(sx, sy - r); ctx.lineTo(sx, sy + r);

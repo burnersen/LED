@@ -33,6 +33,7 @@ php tools/build.php 1.2.3     # dist/index.php + SHA256SUMS.txt (the release wor
 php tests/run.php             # server, routes, headers, self update
 node --test tests/*.test.js            # logic
 node tests/browser.js         # Chromium: screens, styles, taps, night black, offline (needs playwright)
+node tests/combos.js          # Chromium: every style x direction x effect, every clock: errors, light, frame time, night black (LT_PERF=1 prints times)
 ```
 
 Release: write `.github/release-notes/1.2.3.md`, then push the tag `v1.2.3`.
@@ -40,11 +41,13 @@ Release: write `.github/release-notes/1.2.3.md`, then push the tag `v1.2.3`.
 ## Structure
 
 - `src/server.php`: router, headers, manifest, self update; the built file embeds the others as nowdoc strings.
-- `src/js/core.js` (no DOM: pixel font, wrap, clock texts, word clock, night window, pixel shift), `styles.js` (text styles), `render.js` (renderer, matrix, backgrounds, rotation, shift), `clock.js` (clock styles), `i18n.js`, `ui.js` (editor, player, service worker registration).
+- `src/js/core.js` (no DOM: pixel font, wrap, clock texts, word clock, night window, pixel shift), `styles.js` and `styles2.js` (text styles, static backgrounds), `render.js` (renderer, matrix, backgrounds, rotation, shift), `clock.js` and `clock2.js` (clock styles; `LT.addClock` registers one), `i18n.js`, `ui.js` (editor, player, service worker registration).
 - `src/sw.js`: page network first with a 4 s timeout, versioned files cache first. Offline must never show an error.
 
 ## Rules that hold it together
 
 - Night mode: the background is painted `#000000` and nothing else; styles check `e.night` and leave out tiles, textures and unlit parts. `LT.blackTest()` and `tests/browser.js` check it.
 - Every movement is computed from time (`LT.scrollPos`, `LT.pixelShift`), never per frame, so 60 and 120 Hz look the same.
+- Smooth means cheap frames: text styles draw their look once (`cache`, or `base` plus a small `live` part) and then only move pictures; positions are snapped to whole device pixels; clocks are drawn into a layer when the time changes (`LT.CLOCK_LIVE` for those with motion). A new style or clock must pass `tests/combos.js`.
+- The picture follows how the device is held (`rotate: 'off'` is the default); "start with a tap" is on by default.
 - The player never has a visible control; stopping must always work (double tap, Escape, back gesture).
