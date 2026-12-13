@@ -1,0 +1,13 @@
+# --- built files ---
+/dist/
+/node_modules/
+
+# --- private notes (09, D9) ---
+/_notes/
+
+# --- editors and systems ---
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db

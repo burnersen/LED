@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lauftext">
+<meta name="description" content="LED running text and night clock, full screen.">
+<title>LED Lauftext</title>
+<link rel="manifest" href="./?a=manifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./?a=icon&amp;s=192">
+<link rel="apple-touch-icon" href="./?a=icon&amp;s=180">
+<link rel="stylesheet" href="./?a=css&amp;v={{VERSION}}">
+<script src="./?a=js&amp;v={{VERSION}}" defer></script>
+</head>
+<body data-version="{{VERSION}}">
+<main id="editor">
+  <header class="top">
+    <h1 data-t="appName">LED Lauftext</h1>
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="text" data-t="tabText">Lauftext</button>
+      <button type="button" role="tab" data-tab="clock" data-t="tabClock">Uhr</button>
+      <button type="button" role="tab" data-tab="settings" data-t="tabSettings">Einstellungen</button>
+    </nav>
+  </header>
+
+  <div class="preview-wrap"><canvas id="preview" aria-hidden="true"></canvas></div>
+
+  <section id="tab-text" class="tab">
+    <label class="field"><span data-t="text">Dein Text</span>
+      <textarea id="text" rows="2" maxlength="2000" autocomplete="off" autocapitalize="characters" spellcheck="false"></textarea>
+    </label>
+    <p class="hint" data-t="textHint"></p>
+    <div id="recent" class="chips small"></div>
+
+    <h2 data-t="style">Stil</h2>
+    <div id="styles"></div>
+
+    <h2 data-t="direction">Richtung</h2>
+    <div id="dirs" class="chips"></div>
+
+    <div class="row2">
+      <label class="field"><span data-t="speed">Tempo</span><input id="speed" type="range" min="1" max="10" step="any"></label>
+      <label class="field"><span data-t="size">Größe</span><input id="size" type="range" min="1" max="10" step="1"></label>
+    </div>
+
+    <h2 data-t="color">Farbe</h2>
+    <div id="colors" class="chips swatches"></div>
+
+    <h2 data-t="background">Hintergrund</h2>
+    <div id="bgs" class="chips"></div>
+    <div id="bgExtra" class="chips">
+      <input id="bgColor" type="color" aria-label="1">
+      <input id="bgColor2" type="color" aria-label="2">
+      <label class="chip file"><span data-t="bgPhoto">Foto wählen</span><input id="bgFile" type="file" accept="image/*"></label>
+    </div>
+    <p id="bgNote" class="hint" data-t="bgPhotoNote"></p>
+
+    <h2 data-t="effects">Effekte</h2>
+    <div id="fx" class="toggles"></div>
+
+    <h2 data-t="favorites">Favoriten</h2>
+    <button type="button" id="saveFav" class="btn" data-t="saveFav">Als Favorit speichern</button>
+    <div id="favs" class="favs"></div>
+  </section>
+
+  <section id="tab-clock" class="tab" hidden>
+    <h2 data-t="clockStyle">Uhrstil</h2>
+    <div id="clockStyles" class="chips"></div>
+    <h2 data-t="show">Anzeige</h2>
+    <div id="clockOpts" class="toggles"></div>
+    <label class="field"><span data-t="ticker">Lauftext unter der Uhr</span>
+      <input id="tickerText" type="text" maxlength="300" data-tp="tickerPh" autocomplete="off">
+    </label>
+    <h2 data-t="color">Farbe</h2>
+    <div id="clockColors" class="chips swatches"></div>
+    <label class="field"><span data-t="speed">Tempo</span><input id="clockSpeed" type="range" min="1" max="10" step="any"></label>
+  </section>
+
+  <section id="tab-settings" class="tab" hidden>
+    <h2 data-t="night">Nachtmodus</h2>
+    <div id="nightModes" class="chips"></div>
+    <div class="row2">
+      <label class="field"><span data-t="nightFrom">Von</span><input id="nightFrom" type="time"></label>
+      <label class="field"><span data-t="nightTo">Bis</span><input id="nightTo" type="time"></label>
+    </div>
+    <label class="field"><span data-t="nightBright">Nachthelligkeit</span><input id="nightBright" type="range" min="5" max="100" step="5"></label>
+    <h2 data-t="nightColor">Nachtfarbe</h2>
+    <div id="nightColors" class="chips"></div>
+    <p class="hint" data-t="nightNote"></p>
+
+    <h2 data-t="shift">Einbrennschutz</h2>
+    <div id="shifts" class="chips"></div>
+    <p class="hint" data-t="shiftNote"></p>
+
+    <h2 data-t="blackTest">Schwarz-Test</h2>
+    <button type="button" id="blackTest" class="btn" data-t="blackTestRun">Test starten</button>
+    <p id="blackResult" class="hint"></p>
+
+    <h2 data-t="stopWith">Beenden mit</h2>
+    <div id="stopTaps" class="chips"></div>
+
+    <h2 data-t="rotate">Hochkant gehalten</h2>
+    <div id="rotates" class="chips"></div>
+    <p class="hint" data-t="rotNote"></p>
+
+    <h2 data-t="language">Sprache</h2>
+    <div id="langs" class="chips"></div>
+
+    <h2 data-t="install">Als App installieren</h2>
+    <p id="installText" class="hint"></p>
+    <button type="button" id="installBtn" class="btn" data-t="installBtn" hidden>App installieren</button>
+
+    <h2 data-t="about">Über</h2>
+    <p class="hint"><span id="version"></span> · <span data-t="offlineReady"></span></p>
+  </section>
+
+  <div class="playbar">
+    <button type="button" id="random" class="btn ghost" data-t="random">Zufall</button>
+    <button type="button" id="play" class="btn play"><span class="tri" aria-hidden="true"></span><span data-t="play">Abspielen</span></button>
+  </div>
+  <div id="toast" class="toast" role="status" hidden></div>
+</main>
+
+<div id="stage" hidden>
+  <canvas id="screen"></canvas>
+  <div id="stopHint" class="stop-hint" data-t="tapToStop">Tippen zum Beenden</div>
+</div>
+</body>
+</html>
