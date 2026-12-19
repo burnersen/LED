@@ -4,6 +4,9 @@
 
 Lauftext und Nachtuhr fürs Handy, im Vollbild, als eine einzige Datei für deinen Webspace. Text eingeben, Stil wählen, Abspielen, Handy hinhalten und tippen: Auf dem Bildschirm ist nur noch der Text. Zweimal tippen beendet.
 
+<p align="center"><img src="screenshots/editor-de.png" alt="Der Editor mit Vorschau" width="720"></p>
+<p align="center"><img src="screenshots/play-text-de.png" alt="Lauftext im Vollbild (Stil Neon)" width="360"> <img src="screenshots/play-clock-de.png" alt="Nachtuhr (Stil Flip-Uhr)" width="360"></p>
+
 - **63 Textstile** in neun Gruppen, von LED-Punkten, Herzchen-Pixeln und Flip-Board über Schreibmaschine, Gold und Graffiti bis Regen, Polarlicht, Feuerwerk und Equalizer.
 - **Groß- und Kleinbuchstaben**, auch in der Pixelschrift (mit Unterlängen). Auf Wunsch nur Großbuchstaben.
 - **Bewegung** nach links, rechts, oben, unten oder stehend, Tempo stufenlos, weiches Gleiten.

@@ -4,6 +4,9 @@
 
 A running text and night clock for the phone, full screen, as one file for your own web space. Type a message, pick a style, press play, hold the phone up and tap: only the text is on the screen. Tap twice to stop.
 
+<p align="center"><img src="screenshots/editor-en.png" alt="The editor with live preview" width="720"></p>
+<p align="center"><img src="screenshots/play-text-en.png" alt="Running text in full screen (style Neon)" width="360"> <img src="screenshots/play-clock-en.png" alt="Night clock (style Flip clock)" width="360"></p>
+
 - **63 text styles** in nine groups: classic boards (LED dots, stadium, bus sign, flip dots, split-flap), pixel shapes (diamonds, hearts, stars, crosses, rings, mosaic, embers, LCD), light and show, retro (terminal, synthwave), modern (glitch, chrome, hologram, code rain, heartbeat), paper and signs (typewriter, rubber stamp, newspaper, label tape, stencil, blueprint, road sign, light box), 3D and metal (outline, 3D block, long shadow, gold, bubble gum), hand made (chalk, handwriting, graffiti, wood burning), elements (fire, ice, water reflection, rain, snow, lava, northern lights, candlelight) and party (disco, glitter, cinema sign, laser, light painting, fireworks, equalizer).
 - **Upper and lower case**: the pixel font has its own lower case letters with descenders; a switch shows capitals only.
 - **Movement**: left, right, up, down or still; stepless speed; smooth glide between the dots (or dot by dot like an old board); blink, wave, mirror.
